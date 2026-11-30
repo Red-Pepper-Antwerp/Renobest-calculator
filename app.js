@@ -970,7 +970,7 @@ document.addEventListener("click", (event) => {
   }
 });
 
-const trackingKeys = ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "gclid", "fbclid"];
+const trackingKeys = ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "utm_id", "gclid", "fbclid"];
 const trackingParams = (() => {
   const params = new URLSearchParams(window.location.search);
   const stored = {};
