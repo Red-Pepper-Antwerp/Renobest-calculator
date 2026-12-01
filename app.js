@@ -1033,12 +1033,35 @@ function setHidden(name, value) {
   if (field) field.value = value ?? "";
 }
 
+// Belgisch nummer (vast of gsm, met 0, +32 of 0032) of een buitenlands nummer met landcode
+function isValidPhone(raw) {
+  const value = String(raw || "").trim();
+  if (!/^[+\d\s()./-]+$/.test(value)) return false;
+  let digits = value.replace(/\D/g, "");
+  const international = value.startsWith("+") || digits.startsWith("00");
+  if (digits.startsWith("00")) digits = digits.slice(2);
+  if (international) {
+    if (digits.startsWith("32")) return /^32(4\d{8}|[1-35-9]\d{7})$/.test(digits);
+    return /^[1-9]\d{7,14}$/.test(digits);
+  }
+  // Ook gsm-nummers zonder 0 vooraan (471 23 45 67) of met 32 zonder + (32471234567)
+  return /^(0|32)?(4\d{8})$/.test(digits) || /^(0|32)[1-35-9]\d{7}$/.test(digits);
+}
+
 let sending = false;
 
 els.form?.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (sending) return;
   els.formError?.classList.remove("is-visible");
+
+  const phoneField = els.form.elements.namedItem("phone");
+  if (phoneField?.value.trim() && !isValidPhone(phoneField.value)) {
+    els.formError.textContent = "Vul een geldig telefoonnummer in, bijvoorbeeld 0470 12 34 56.";
+    els.formError?.classList.add("is-visible");
+    phoneField.focus();
+    return;
+  }
 
   if (!els.form.checkValidity()) {
     els.formError.textContent = "Vul alle velden in en aanvaard de privacy policy.";
