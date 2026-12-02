@@ -701,7 +701,26 @@ function renderQuestions() {
   });
 }
 
+let lastTrackedView = null;
+
+function trackStep(event = "view") {
+  if (typeof window.renobestTrackStep !== "function") return;
+  const isStart = state.view === "interest";
+  const index = activeFlow().indexOf(state.view);
+  window.renobestTrackStep({
+    event,
+    step: event === "view" ? state.view : event,
+    index,
+    route: isStart ? null : activeRoute()
+  });
+}
+
 function renderView() {
+  if (state.view !== lastTrackedView) {
+    lastTrackedView = state.view;
+    trackStep("view");
+  }
+
   els.views.forEach((view) => {
     view.classList.toggle("is-active", view.dataset.view === state.view);
   });
@@ -1060,12 +1079,14 @@ els.form?.addEventListener("submit", async (event) => {
     els.formError.textContent = "Vul een geldig telefoonnummer in, bijvoorbeeld 0470 12 34 56.";
     els.formError?.classList.add("is-visible");
     phoneField.focus();
+    trackStep("submit_error");
     return;
   }
 
   if (!els.form.checkValidity()) {
     els.formError.textContent = "Vul alle velden in en aanvaard de privacy policy.";
     els.formError?.classList.add("is-visible");
+    trackStep("submit_error");
     return;
   }
 
@@ -1095,8 +1116,10 @@ els.form?.addEventListener("submit", async (event) => {
     if (typeof window.renobestTrackLead === "function") {
       window.renobestTrackLead({ interesse: answerLabel("interest") });
     }
+    trackStep("submit");
     goToView("result");
   } catch (error) {
+    trackStep("submit_error");
     els.formError.textContent = "Je aanvraag kon niet verzonden worden. Probeer het opnieuw of bel 011 12 04 00.";
     els.formError?.classList.add("is-visible");
   } finally {
