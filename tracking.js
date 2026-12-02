@@ -46,6 +46,60 @@
     }, { eventID: newEventId() });
   };
 
+
+  // Afhaakmeting per stap: anonieme events (geen persoonsgegevens, geen cookies of opslag;
+  // de sessie-id leeft enkel in het geheugen van deze pagina). Komen in Client Check,
+  // tabel calculator_step_events. Met cookietoestemming gaat ook een custom event naar Meta.
+  var STEP_ENDPOINT = "https://ubbthfgfxhttxlkyqdlw.supabase.co/rest/v1/calculator_step_events";
+  var STEP_KEY = "sb_publishable_X-si7sf_3g1D5-M95npQJg_bFEtB3AF";
+  var sessionId = newEventId();
+
+  function utmParam(key) {
+    try {
+      var value = new URLSearchParams(window.location.search).get(key);
+      if (value) return value.slice(0, 200);
+      var stored = JSON.parse(sessionStorage.getItem("renobest-tracking") || "{}");
+      return stored[key] ? String(stored[key]).slice(0, 200) : null;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  window.renobestTrackStep = function (details) {
+    if (!details || !details.step) return;
+    var event = details.event || "view";
+    var payload = {
+      calculator: "renobest",
+      session_id: sessionId,
+      event: event,
+      step: String(details.step).slice(0, 40),
+      step_index: typeof details.index === "number" ? details.index : null,
+      route: details.route || null,
+      device: window.matchMedia && window.matchMedia("(max-width: 760px)").matches ? "mobile" : "desktop",
+      utm_source: utmParam("utm_source"),
+      utm_campaign: utmParam("utm_campaign"),
+      utm_content: utmParam("utm_content"),
+      utm_term: utmParam("utm_term")
+    };
+    try {
+      fetch(STEP_ENDPOINT, {
+        method: "POST",
+        keepalive: true,
+        headers: { apikey: STEP_KEY, "Content-Type": "application/json", Prefer: "return=minimal" },
+        body: JSON.stringify(payload)
+      }).catch(function () {});
+    } catch (error) {
+      // meting mag de calculator nooit blokkeren
+    }
+    if (window.fbq && event === "view") {
+      window.fbq("trackSingleCustom", PIXEL_ID, "CalculatorStap", {
+        stap: payload.step,
+        stap_nummer: payload.step_index,
+        route: payload.route || ""
+      });
+    }
+  };
+
   function closeBanner(banner, value) {
     saveConsent(value);
     banner.remove();
