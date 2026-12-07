@@ -44,6 +44,15 @@
       content_name: "calculator",
       content_category: (details && details.interesse) || ""
     }, { eventID: newEventId() });
+    // Wil de lead een afspraak (showroom of thuis), dan ook een Schedule-event:
+    // daarop kan de campagne optimaliseren in plaats van op elke calculatorlead.
+    if (details && details.afspraak) {
+      window.fbq("trackSingle", PIXEL_ID, "Schedule", {
+        content_name: "calculator",
+        content_category: details.interesse || "",
+        afspraak: details.afspraak
+      }, { eventID: newEventId() });
+    }
   };
 
 
