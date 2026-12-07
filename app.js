@@ -8,6 +8,7 @@ const routeFlows = {
     "bathroom-sanitary",
     "bathroom-furniture",
     "bathroom-timing",
+    "appointment",
     "lead",
     "result"
   ],
@@ -19,6 +20,7 @@ const routeFlows = {
     "kitchen-finish",
     "kitchen-details",
     "kitchen-timing",
+    "appointment",
     "lead",
     "result"
   ],
@@ -28,6 +30,7 @@ const routeFlows = {
     "interior-surface",
     "interior-details",
     "interior-timing",
+    "appointment",
     "lead",
     "result"
   ]
@@ -574,6 +577,11 @@ const questions = {
     labels: ["Zo snel mogelijk", "Binnen de 6 maanden", "Binnen het jaar", "Ik ben gewoon nieuwsgierig"],
     icons: ["rocket", "calendar", "calendarRange", "lightbulb"],
     values: [1, 2, 3, 4]
+  },
+  appointment: {
+    labels: ["Ja, in de showroom in Genk", "Ja, bij mij thuis", "Nee, enkel de richtprijs"],
+    icons: ["doorOpen", "ruler", "lightbulb"],
+    values: ["showroom", "thuis", "nee"]
   }
 };
 
@@ -596,6 +604,7 @@ const requiredByView = {
   "interior-surface": ["interiorSurface"],
   "interior-details": ["interiorFinish", "interiorPrep"],
   "interior-timing": ["interiorTiming"],
+  appointment: ["appointment"],
   lead: []
 };
 
@@ -609,7 +618,8 @@ const routeQuestionKeys = {
     "bathroomBathType",
     "bathroomVanity",
     "bathroomToilet",
-    "bathroomTiming"
+    "bathroomTiming",
+    "appointment"
   ],
   kitchen: [
     "kitchenSize",
@@ -618,14 +628,16 @@ const routeQuestionKeys = {
     "kitchenFinish",
     "kitchenTech",
     "kitchenWorktop",
-    "kitchenTiming"
+    "kitchenTiming",
+    "appointment"
   ],
   interior: [
     "interiorType",
     "interiorSurface",
     "interiorFinish",
     "interiorPrep",
-    "interiorTiming"
+    "interiorTiming",
+    "appointment"
   ]
 };
 
@@ -1030,8 +1042,16 @@ function questionTitle(key) {
   return heading ? heading.textContent.trim().replace(/\?$/, "") : key;
 }
 
+function wantsAppointment() {
+  return state.answers.appointment === "showroom" || state.answers.appointment === "thuis";
+}
+
 function noteBody() {
-  const lines = [`Prijscalculator | Project: ${answerLabel("interest")}`];
+  const lines = [];
+  if (wantsAppointment()) {
+    lines.push(`AFSPRAAK GEWENST: ${state.answers.appointment === "showroom" ? "showroom Genk" : "bij de klant thuis"}`);
+  }
+  lines.push(`Prijscalculator | Project: ${answerLabel("interest")}`);
   lines.push(`Richtprijs: ${euro.format(calculatePrice())} (indicatie, geen offerte)`);
   const street = els.form.elements.namedItem("street")?.value || "";
   const postal = els.form.elements.namedItem("postal")?.value || "";
@@ -1052,11 +1072,22 @@ function setHidden(name, value) {
   if (field) field.value = value ?? "";
 }
 
+// Verzonnen nummers: 6 of meer dezelfde cijfers na elkaar (0470 00 00 00)
+// of een oplopende/aflopende reeks als abonneenummer (0471 23 45 67 telt niet, 0412 34 56 78 wel)
+function isFakeNumber(digits) {
+  if (/(\d)\1{5,}/.test(digits)) return true;
+  const tail = digits.slice(-8);
+  const up = "0123456789012345";
+  const down = "9876543210987654";
+  return tail.length === 8 && (up.includes(tail) || down.includes(tail));
+}
+
 // Belgisch nummer (vast of gsm, met 0, +32 of 0032) of een buitenlands nummer met landcode
 function isValidPhone(raw) {
   const value = String(raw || "").trim();
   if (!/^[+\d\s()./-]+$/.test(value)) return false;
   let digits = value.replace(/\D/g, "");
+  if (isFakeNumber(digits)) return false;
   const international = value.startsWith("+") || digits.startsWith("00");
   if (digits.startsWith("00")) digits = digits.slice(2);
   if (international) {
@@ -1111,10 +1142,16 @@ els.form?.addEventListener("submit", async (event) => {
     });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     if (window.dataLayer) {
-      window.dataLayer.push({ event: "renobest_calculator_lead", interesse: state.answers.interest });
+      window.dataLayer.push({ event: "renobest_calculator_lead", interesse: state.answers.interest, afspraak: state.answers.appointment });
+      if (wantsAppointment()) {
+        window.dataLayer.push({ event: "renobest_calculator_afspraak", interesse: state.answers.interest, afspraak: state.answers.appointment });
+      }
     }
     if (typeof window.renobestTrackLead === "function") {
-      window.renobestTrackLead({ interesse: answerLabel("interest") });
+      window.renobestTrackLead({
+        interesse: answerLabel("interest"),
+        afspraak: wantsAppointment() ? state.answers.appointment : null
+      });
     }
     trackStep("submit");
     goToView("result");
