@@ -1120,12 +1120,13 @@ function questionTitle(key) {
   return heading ? heading.textContent.trim().replace(/\?$/, "") : key;
 }
 
-// Kwalificatie voor Meta: wie bij de timing "Ik ben gewoon nieuwsgierig" (waarde 4) kiest, komt wel
-// in Strilio maar telt niet als Lead voor Meta (nieuwsgierigheid = grootste verliesreden, evaluatie 11/12).
+// Kwalificatie voor Meta (Wannes 17/12): Lead enkel als de werken binnen 6 maanden starten,
+// dus "Zo snel mogelijk" (1) of "Binnen de 6 maanden" (2). "Binnen het jaar" (3) en
+// "Ik ben gewoon nieuwsgierig" (4) komen wel in Strilio, maar tellen niet als Lead voor Meta.
 const TIMING_KEYS = ["bathroomTiming", "kitchenTiming", "interiorTiming"];
 function isQualified() {
   const timings = TIMING_KEYS.filter((key) => state.answers[key] !== undefined).map((key) => Number(state.answers[key]));
-  return timings.length === 0 || timings.some((value) => value !== 4);
+  return timings.length === 0 || timings.some((value) => value <= 2);
 }
 
 function fakeContactError() {
