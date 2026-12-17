@@ -24,15 +24,51 @@
           </div>
         </div>
 
-        <div class="view is-active" data-view="interest">
+        <div class="view is-active" data-view="postcode">
+          <div class="question-block">
+            <h3>Wat is de postcode van je woning?</h3>
+            <p class="question-sub">Zo weten we meteen of je woning in ons werkgebied ligt.</p>
+            <div class="postcode-row">
+              <label class="postcode-field">
+                <span class="sr-only">Postcode</span>
+                <input name="startPostal" type="text" inputmode="numeric" autocomplete="postal-code" pattern="[0-9]*" maxlength="4" placeholder="3600" size="6" data-start-postal>
+              </label>
+              <button class="cc-button" type="button" data-next>
+                <span>Volgende</span>
+                <span class="material-symbols-outlined" aria-hidden="true">navigate_next</span>
+              </button>
+            </div>
+            <p class="field-error" data-error="postcode">Vul een Belgische postcode van 4 cijfers in.</p>
+          </div>
+        </div>
+
+        <div class="view" data-view="outside">
+          <div class="result-copy outside-copy">
+            <span class="result-icon"><span class="material-symbols-outlined" aria-hidden="true">location_off</span></span>
+            <h1>Sorry, daar werken we niet</h1>
+            <p>Je woning in <strong data-outside-postal></strong> valt buiten de werkregio van RenoBest. Wij renoveren in Limburg en een aantal gemeenten net over de provinciegrens. Zo kunnen we elk project van dichtbij opvolgen.</p>
+            <p>Bedankt voor je interesse, en veel succes met je renovatie.</p>
+          </div>
+          <div class="nav-row single">
+            <button class="cc-button muted" type="button" data-change-postal>
+              <span class="material-symbols-outlined" aria-hidden="true">keyboard_arrow_left</span>
+              <span>Postcode aanpassen</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="view" data-view="interest">
           <div class="question-block">
             <h3>Waarvoor heb je interesse?</h3>
             <p class="question-sub">Kies waarvoor je een prijsindicatie wilt ontvangen.</p>
             <div class="radio-group" data-question="interest"></div>
             <p class="field-error" data-error="interest">Maak een keuze om verder te gaan.</p>
           </div>
-          <div class="nav-row single">
-            <span></span>
+          <div class="nav-row">
+            <button class="cc-button" type="button" data-prev>
+              <span class="material-symbols-outlined" aria-hidden="true">keyboard_arrow_left</span>
+              <span>Vorige</span>
+            </button>
             <button class="cc-button" type="button" data-next>
               <span>Volgende</span>
               <span class="material-symbols-outlined" aria-hidden="true">navigate_next</span>
@@ -438,8 +474,9 @@
                 <input name="lastName" type="text" autocomplete="family-name" required>
               </label>
               <label>
-                <span>Telefoonnummer</span>
+                <span>Gsm-nummer</span>
                 <input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="bv. 0470 12 34 56" maxlength="20" required>
+                <small class="phone-hint" data-phone-hint aria-live="polite"></small>
               </label>
               <label>
                 <span>E-mail</span>
@@ -451,7 +488,7 @@
               </label>
               <label>
                 <span>Postcode</span>
-                <input name="postal" type="text" inputmode="numeric" autocomplete="postal-code" required>
+                <input name="postal" type="text" inputmode="numeric" autocomplete="postal-code" maxlength="4" required>
               </label>
             </div>
             <label class="switch-row">

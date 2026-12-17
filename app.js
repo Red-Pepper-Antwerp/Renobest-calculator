@@ -1,5 +1,6 @@
 const routeFlows = {
   bathroom: [
+    "postcode",
     "interest",
     "bathroom-size",
     "bathroom-style",
@@ -13,6 +14,7 @@ const routeFlows = {
     "result"
   ],
   kitchen: [
+    "postcode",
     "interest",
     "kitchen-size",
     "kitchen-style",
@@ -25,6 +27,7 @@ const routeFlows = {
     "result"
   ],
   interior: [
+    "postcode",
     "interest",
     "interior-type",
     "interior-surface",
@@ -585,7 +588,33 @@ const questions = {
   }
 };
 
+// Werkgebied RenoBest: Limburg (35xx-39xx) + randgemeenten.
+// Zelfde lijst als Strilio (agency_lead_postcode_lists tenant-renobest en ownerRouting van
+// webhook "Renobest calculator"), stand 16/12/2026: zonder Mol 2400 en Holsbeek 3220.
+// Wijzigt het werkgebied, dan deze lijst en die in Strilio samen aanpassen.
+const workAreaPrefixes = ["35", "36", "37", "38", "39"];
+const workAreaPostcodes = [
+  "2260", "2430", "2431", "2440", "2450", "2490", "2491",
+  "3200", "3201", "3202", "3221", "3270", "3271", "3272", "3290", "3293", "3294",
+  "3300", "3350", "3380", "3381", "3384", "3400", "3401", "3404", "3440",
+  "3450", "3454", "3460", "3461", "3470", "3471", "3472", "3473"
+];
+
+function cleanPostal(raw) {
+  return String(raw || "").replace(/\D/g, "");
+}
+
+function isBelgianPostal(postal) {
+  return /^[1-9]\d{3}$/.test(postal);
+}
+
+function isInWorkArea(postal) {
+  if (!isBelgianPostal(postal)) return false;
+  return workAreaPrefixes.some((prefix) => postal.startsWith(prefix)) || workAreaPostcodes.includes(postal);
+}
+
 const requiredByView = {
+  postcode: [],
   interest: ["interest"],
   "bathroom-size": ["bathroomSize"],
   "bathroom-style": ["bathroomStyle"],
@@ -642,7 +671,8 @@ const routeQuestionKeys = {
 };
 
 const state = {
-  view: "interest",
+  view: "postcode",
+  postal: "",
   answers: {}
 };
 
@@ -717,7 +747,7 @@ let lastTrackedView = null;
 
 function trackStep(event = "view") {
   if (typeof window.renobestTrackStep !== "function") return;
-  const isStart = state.view === "interest";
+  const isStart = ["postcode", "outside", "interest"].includes(state.view);
   const index = activeFlow().indexOf(state.view);
   window.renobestTrackStep({
     event,
@@ -774,6 +804,7 @@ function hideErrors(view = state.view) {
 }
 
 function validateView(view = state.view) {
+  if (view === "postcode") return validatePostcodeView();
   const missing = (requiredByView[view] || []).filter((key) => state.answers[key] === undefined);
   hideErrors(view);
   missing.forEach((key) => {
@@ -782,8 +813,36 @@ function validateView(view = state.view) {
   return missing.length === 0;
 }
 
+const startPostalField = document.querySelector("[data-start-postal]");
+
+function validatePostcodeView() {
+  const error = document.querySelector('[data-error="postcode"]');
+  const postal = cleanPostal(startPostalField?.value);
+  const ok = isBelgianPostal(postal);
+  error?.classList.toggle("is-visible", !ok);
+  if (!ok) {
+    startPostalField?.focus();
+    return false;
+  }
+  state.postal = postal;
+  return true;
+}
+
+function showOutside(postal) {
+  state.postal = postal;
+  const label = document.querySelector("[data-outside-postal]");
+  if (label) label.textContent = postal;
+  goToView("outside");
+}
+
+function prefillLeadPostal() {
+  const field = els.form?.elements.namedItem("postal");
+  if (field && !field.value && state.postal) field.value = state.postal;
+}
+
 function goToView(view) {
   state.view = view;
+  if (view === "lead") prefillLeadPostal();
   hideErrors();
   renderView();
 }
@@ -983,8 +1042,22 @@ document.addEventListener("click", (event) => {
 
   if (event.target.closest("[data-next]")) {
     if (validateView()) {
+      if (state.view === "postcode" && !isInWorkArea(state.postal)) {
+        showOutside(state.postal);
+        return;
+      }
       goToView(nextView());
     }
+    return;
+  }
+
+  if (event.target.closest("[data-change-postal]")) {
+    if (startPostalField) startPostalField.value = "";
+    const leadPostal = els.form?.elements.namedItem("postal");
+    if (leadPostal) leadPostal.value = "";
+    state.postal = "";
+    goToView("postcode");
+    startPostalField?.focus();
     return;
   }
 
@@ -994,9 +1067,11 @@ document.addEventListener("click", (event) => {
   }
 
   if (event.target.closest("[data-restart]")) {
-    state.view = "interest";
+    state.view = "postcode";
+    state.postal = "";
     state.answers = {};
     els.form?.reset();
+    if (startPostalField) startPostalField.value = "";
     renderView();
   }
 });
@@ -1082,21 +1157,80 @@ function isFakeNumber(digits) {
   return tail.length === 8 && (up.includes(tail) || down.includes(tail));
 }
 
-// Belgisch nummer (vast of gsm, met 0, +32 of 0032) of een buitenlands nummer met landcode
-function isValidPhone(raw) {
+// Gsm-controle: enkel een Belgisch gsm-nummer (04xx, ook met +32, 0032, 32 of zonder 0)
+// of een buitenlands nummer met landcode. Vaste lijnen en verzonnen nummers worden geweigerd:
+// de opvolging loopt via sms en WhatsApp, en die komen op een vaste lijn niet aan.
+// Geeft { ok, reason, display } terug.
+function checkPhone(raw) {
   const value = String(raw || "").trim();
-  if (!/^[+\d\s()./-]+$/.test(value)) return false;
+  if (!value) return { ok: false, reason: "empty" };
+  if (!/^[+\d\s()./-]+$/.test(value)) return { ok: false, reason: "format" };
   let digits = value.replace(/\D/g, "");
-  if (isFakeNumber(digits)) return false;
+  if (isFakeNumber(digits)) return { ok: false, reason: "fake" };
   const international = value.startsWith("+") || digits.startsWith("00");
   if (digits.startsWith("00")) digits = digits.slice(2);
+  let national = null;
   if (international) {
-    if (digits.startsWith("32")) return /^32(4\d{8}|[1-35-9]\d{7})$/.test(digits);
-    return /^[1-9]\d{7,14}$/.test(digits);
+    if (!digits.startsWith("32")) {
+      return /^[1-9]\d{7,14}$/.test(digits) ? { ok: true, display: `+${digits}` } : { ok: false, reason: "format" };
+    }
+    national = digits.slice(2);
+  } else if (/^32\d{8,9}$/.test(digits)) {
+    national = digits.slice(2);
+  } else {
+    national = digits.replace(/^0/, "");
   }
-  // Ook gsm-nummers zonder 0 vooraan (471 23 45 67) of met 32 zonder + (32471234567)
-  return /^(0|32)?(4\d{8})$/.test(digits) || /^(0|32)[1-35-9]\d{7}$/.test(digits);
+  if (/^4\d{8}$/.test(national)) {
+    const local = `0${national}`;
+    return { ok: true, display: `${local.slice(0, 4)} ${local.slice(4, 6)} ${local.slice(6, 8)} ${local.slice(8)}` };
+  }
+  if (/^[1-35-9]\d{7}$/.test(national)) return { ok: false, reason: "landline" };
+  return { ok: false, reason: "format" };
 }
+
+function isValidPhone(raw) {
+  return checkPhone(raw).ok;
+}
+
+function phoneErrorText(reason) {
+  if (reason === "landline") return "Dit lijkt een vast nummer. Vul je gsm-nummer in, bijvoorbeeld 0470 12 34 56.";
+  return "Vul een geldig gsm-nummer in, bijvoorbeeld 0470 12 34 56.";
+}
+
+const phoneHint = document.querySelector("[data-phone-hint]");
+const phoneInput = els.form?.elements.namedItem("phone");
+
+function updatePhoneHint(final = false) {
+  if (!phoneHint || !phoneInput) return;
+  const value = phoneInput.value.trim();
+  const check = checkPhone(value);
+  phoneHint.classList.remove("is-error");
+  if (!value) {
+    phoneHint.textContent = "";
+  } else if (check.ok) {
+    phoneHint.textContent = `We bellen je op ${check.display}. Klopt dit nummer?`;
+    els.formError?.classList.remove("is-visible");
+  } else if (final || value.replace(/\D/g, "").length >= 9) {
+    phoneHint.textContent = phoneErrorText(check.reason);
+    phoneHint.classList.add("is-error");
+  } else {
+    phoneHint.textContent = "";
+  }
+}
+
+phoneInput?.addEventListener("input", () => updatePhoneHint(false));
+phoneInput?.addEventListener("blur", () => updatePhoneHint(true));
+
+startPostalField?.addEventListener("input", () => {
+  startPostalField.value = cleanPostal(startPostalField.value).slice(0, 4);
+  document.querySelector('[data-error="postcode"]')?.classList.remove("is-visible");
+});
+
+startPostalField?.addEventListener("keydown", (event) => {
+  if (event.key !== "Enter") return;
+  event.preventDefault();
+  document.querySelector('[data-view="postcode"] [data-next]')?.click();
+});
 
 let sending = false;
 
@@ -1105,9 +1239,25 @@ els.form?.addEventListener("submit", async (event) => {
   if (sending) return;
   els.formError?.classList.remove("is-visible");
 
+  const formPostal = cleanPostal(els.form.elements.namedItem("postal")?.value);
+  if (formPostal && isBelgianPostal(formPostal) && !isInWorkArea(formPostal)) {
+    trackStep("submit_outside");
+    showOutside(formPostal);
+    return;
+  }
+  if (formPostal && !isBelgianPostal(formPostal)) {
+    els.formError.textContent = "Vul een Belgische postcode van 4 cijfers in.";
+    els.formError?.classList.add("is-visible");
+    els.form.elements.namedItem("postal")?.focus();
+    trackStep("submit_error");
+    return;
+  }
+
   const phoneField = els.form.elements.namedItem("phone");
-  if (phoneField?.value.trim() && !isValidPhone(phoneField.value)) {
-    els.formError.textContent = "Vul een geldig telefoonnummer in, bijvoorbeeld 0470 12 34 56.";
+  const phoneCheck = checkPhone(phoneField?.value);
+  if (phoneField?.value.trim() && !phoneCheck.ok) {
+    els.formError.textContent = phoneErrorText(phoneCheck.reason);
+    updatePhoneHint(true);
     els.formError?.classList.add("is-visible");
     phoneField.focus();
     trackStep("submit_error");
