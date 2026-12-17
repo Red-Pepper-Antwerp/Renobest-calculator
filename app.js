@@ -1120,6 +1120,27 @@ function questionTitle(key) {
   return heading ? heading.textContent.trim().replace(/\?$/, "") : key;
 }
 
+// Kwalificatie voor Meta: wie bij de timing "Ik ben gewoon nieuwsgierig" (waarde 4) kiest, komt wel
+// in Strilio maar telt niet als Lead voor Meta (nieuwsgierigheid = grootste verliesreden, evaluatie 11/12).
+const TIMING_KEYS = ["bathroomTiming", "kitchenTiming", "interiorTiming"];
+function isQualified() {
+  const timings = TIMING_KEYS.filter((key) => state.answers[key] !== undefined).map((key) => Number(state.answers[key]));
+  return timings.length === 0 || timings.some((value) => value !== 4);
+}
+
+function fakeContactError() {
+  const v = window.LeadValidatie;
+  if (!v) return null;
+  const field = (name) => els.form.elements.namedItem(name);
+  const first = field("firstName")?.value || "";
+  const last = field("lastName")?.value || "";
+  if (!v.geldigeNaam(first)) return { text: "Vul je echte voornaam in.", field: field("firstName") };
+  if (!v.geldigeVolledigeNaam(first, last)) return { text: "Vul je echte achternaam in.", field: field("lastName") };
+  if (!v.geldigeMail(field("email")?.value)) return { text: "Vul een geldig e-mailadres in.", field: field("email") };
+  if (!/[a-zA-Z\u00C0-\u017F]{2,}.*\d/.test(field("street")?.value || "")) return { text: "Vul je straat en huisnummer in.", field: field("street") };
+  return null;
+}
+
 function wantsAppointment() {
   return state.answers.appointment === "showroom" || state.answers.appointment === "thuis";
 }
@@ -1269,12 +1290,25 @@ els.form?.addEventListener("submit", async (event) => {
     return;
   }
 
+  // Nepgegevens (Wannes 17/12): geen aanvraag en geen Lead-event bij een verzonnen naam of e-mail.
+  const contactError = fakeContactError();
+  if (contactError) {
+    els.formError.textContent = contactError.text;
+    els.formError?.classList.add("is-visible");
+    contactError.field?.focus();
+    trackStep("submit_error");
+    return;
+  }
+
   setHidden("interesse", answerLabel("interest"));
   setHidden("antwoorden", answersSummary());
   setHidden("richtprijs", euro.format(calculatePrice()));
   trackingKeys.forEach((key) => setHidden(key, trackingParams[key]));
   setHidden("pagina", window.location.href);
   setHidden("body", noteBody());
+  const aanvraagId = window.LeadValidatie ? window.LeadValidatie.nieuwAanvraagId() : String(Date.now());
+  setHidden("aanvraag_id", aanvraagId);
+  setHidden("meta_lead", isQualified() ? "ja" : "nee");
 
   const submitButton = els.form.querySelector('button[type="submit"]');
   sending = true;
@@ -1295,10 +1329,20 @@ els.form?.addEventListener("submit", async (event) => {
         window.dataLayer.push({ event: "renobest_calculator_afspraak", interesse: state.answers.interest, afspraak: state.answers.appointment });
       }
     }
-    if (typeof window.renobestTrackLead === "function") {
+    // Lead naar Meta enkel na de controle hierboven en als de lead gekwalificeerd is
+    // (niet "Ik ben gewoon nieuwsgierig"); eventID = aanvraag_id zodat Conversions API ontdubbelt.
+    if (isQualified() && typeof window.renobestTrackLead === "function") {
       window.renobestTrackLead({
         interesse: answerLabel("interest"),
-        afspraak: wantsAppointment() ? state.answers.appointment : null
+        afspraak: wantsAppointment() ? state.answers.appointment : null,
+        eventId: aanvraagId,
+        user: {
+          email: els.form.elements.namedItem("email")?.value,
+          phone: els.form.elements.namedItem("phone")?.value,
+          firstName: els.form.elements.namedItem("firstName")?.value,
+          lastName: els.form.elements.namedItem("lastName")?.value,
+          postcode: state.postal
+        }
       });
     }
     trackStep("submit");

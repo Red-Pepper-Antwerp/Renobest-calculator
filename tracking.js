@@ -38,12 +38,17 @@
   }
 
   // Wordt opgeroepen door app.js na een geslaagde aanvraag.
+  // Lead pas na de controle in app.js (geldig gsm-nummer, geen nepnaam/-mail, gekwalificeerd).
+  // Advanced matching: e-mail, gsm, naam en postcode gaan mee; de pixel hasht ze zelf (SHA-256).
   window.renobestTrackLead = function (details) {
     if (!window.fbq) return;
+    if (details && details.user && window.LeadValidatie) {
+      try { window.fbq("init", PIXEL_ID, window.LeadValidatie.matchData(details.user)); } catch (error) { /* pixel faalt stil */ }
+    }
     window.fbq("trackSingle", PIXEL_ID, "Lead", {
       content_name: "calculator",
       content_category: (details && details.interesse) || ""
-    }, { eventID: newEventId() });
+    }, { eventID: (details && details.eventId) || newEventId() });
     // Wil de lead een afspraak (showroom of thuis), dan ook een Schedule-event:
     // daarop kan de campagne optimaliseren in plaats van op elke calculatorlead.
     if (details && details.afspraak) {
@@ -51,7 +56,7 @@
         content_name: "calculator",
         content_category: details.interesse || "",
         afspraak: details.afspraak
-      }, { eventID: newEventId() });
+      }, { eventID: "schedule-" + ((details && details.eventId) || newEventId()) });
     }
   };
 
