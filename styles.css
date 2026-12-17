@@ -947,3 +947,29 @@ p {
   color: var(--error);
   font-weight: 600;
 }
+
+.form-grid .full-row {
+  grid-column: 1 / -1;
+}
+
+.postal-summary {
+  margin: 16px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.postal-summary strong {
+  color: var(--text);
+}
+
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}

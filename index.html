@@ -464,6 +464,7 @@
             <input type="hidden" name="fbclid">
             <input type="hidden" name="pagina">
             <input type="hidden" name="body">
+            <input type="hidden" name="postal">
             <div class="form-grid">
               <label>
                 <span>Voornaam</span>
@@ -482,15 +483,13 @@
                 <span>E-mail</span>
                 <input name="email" type="email" autocomplete="email" required>
               </label>
-              <label>
+              <label class="full-row">
                 <span>Straat + huisnr.</span>
                 <input name="street" type="text" autocomplete="street-address" required>
               </label>
-              <label>
-                <span>Postcode</span>
-                <input name="postal" type="text" inputmode="numeric" autocomplete="postal-code" maxlength="4" required>
-              </label>
+
             </div>
+            <p class="postal-summary">Postcode: <strong data-lead-postal></strong> <button type="button" class="link-button" data-change-postal>wijzigen</button></p>
             <label class="switch-row">
               <input name="privacy" type="checkbox" required>
               <span>Ik aanvaard de privacy policy van RenoBest</span>

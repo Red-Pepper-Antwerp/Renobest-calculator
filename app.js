@@ -835,9 +835,12 @@ function showOutside(postal) {
   goToView("outside");
 }
 
+// De postcode wordt maar één keer gevraagd (eerste stap); het formulier krijgt ze als verborgen veld.
 function prefillLeadPostal() {
   const field = els.form?.elements.namedItem("postal");
-  if (field && !field.value && state.postal) field.value = state.postal;
+  if (field) field.value = state.postal || "";
+  const label = document.querySelector("[data-lead-postal]");
+  if (label) label.textContent = state.postal || "";
 }
 
 function goToView(view) {
@@ -1239,17 +1242,12 @@ els.form?.addEventListener("submit", async (event) => {
   if (sending) return;
   els.formError?.classList.remove("is-visible");
 
-  const formPostal = cleanPostal(els.form.elements.namedItem("postal")?.value);
-  if (formPostal && isBelgianPostal(formPostal) && !isInWorkArea(formPostal)) {
+  // Vangnet: zonder geldige postcode in het werkgebied gaat er niets weg.
+  prefillLeadPostal();
+  if (!isInWorkArea(state.postal)) {
     trackStep("submit_outside");
-    showOutside(formPostal);
-    return;
-  }
-  if (formPostal && !isBelgianPostal(formPostal)) {
-    els.formError.textContent = "Vul een Belgische postcode van 4 cijfers in.";
-    els.formError?.classList.add("is-visible");
-    els.form.elements.namedItem("postal")?.focus();
-    trackStep("submit_error");
+    if (isBelgianPostal(state.postal)) showOutside(state.postal);
+    else goToView("postcode");
     return;
   }
 
