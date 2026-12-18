@@ -1320,6 +1320,11 @@ els.form?.addEventListener("submit", async (event) => {
   try {
     const body = new URLSearchParams(new FormData(els.form));
     body.set("privacy", els.form.elements.namedItem("privacy").checked ? "ja" : "nee");
+    // Via TikTok: apart Netlify-formulier, zodat Strilio deze leads de bron TikTok geeft.
+    if (viaTikTok) {
+      body.set("form-name", "renobest-calculator-tiktok");
+      body.set("ttclid", trackingParams.ttclid || "");
+    }
     const response = await fetch("/", {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
