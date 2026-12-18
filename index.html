@@ -508,10 +508,38 @@
               </button>
             </div>
           </form>
-          <!-- Netlify-formulier voor bezoekers via TikTok (zelfde velden). Zo krijgen die leads in Strilio
-               een eigen bron (bronregel op formuliernaam in de webhook "Renobest calculator"). -->
+          <!-- Netlify-formulier voor bezoekers via TikTok (zelfde velden): Strilio-koppeling "TikTok - Calculator". -->
           <form name="renobest-calculator-tiktok" data-netlify="true" netlify-honeypot="bot-field" hidden aria-hidden="true">
             <input type="hidden" name="form-name" value="renobest-calculator-tiktok">
+            <input type="text" name="bot-field">
+            <input type="hidden" name="firstName">
+            <input type="hidden" name="lastName">
+            <input type="hidden" name="email">
+            <input type="hidden" name="phone">
+            <input type="hidden" name="street">
+            <input type="hidden" name="postal">
+            <input type="hidden" name="privacy">
+            <input type="hidden" name="interesse">
+            <input type="hidden" name="antwoorden">
+            <input type="hidden" name="richtprijs">
+            <input type="hidden" name="pagina">
+            <input type="hidden" name="body">
+            <input type="hidden" name="aanvraag_id">
+            <input type="hidden" name="meta_lead">
+            <input type="hidden" name="utm_source">
+            <input type="hidden" name="utm_medium">
+            <input type="hidden" name="utm_campaign">
+            <input type="hidden" name="utm_content">
+            <input type="hidden" name="utm_term">
+            <input type="hidden" name="utm_id">
+            <input type="hidden" name="fbclid">
+            <input type="hidden" name="gclid">
+            <input type="hidden" name="ttclid">
+          </form>
+          <!-- Netlify-formulier voor bezoekers die niet via Meta- of TikTok-advertenties komen (website, mail, rechtstreeks):
+               Strilio-koppeling "Website - Calculator". Het hoofdformulier "renobest-calculator" = Meta: "Meta - Calculator". -->
+          <form name="renobest-calculator-website" data-netlify="true" netlify-honeypot="bot-field" hidden aria-hidden="true">
+            <input type="hidden" name="form-name" value="renobest-calculator-website">
             <input type="text" name="bot-field">
             <input type="hidden" name="firstName">
             <input type="hidden" name="lastName">

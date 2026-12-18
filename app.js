@@ -1079,6 +1079,11 @@ document.addEventListener("click", (event) => {
   }
 });
 
+// Via een Meta-advertentie (of een Meta-link) binnen in deze sessie: utm_source van Meta of fbclid.
+function viaMeta() {
+  return /facebook|instagram|meta|^fb$|^ig$/i.test(trackingParams.utm_source || "") || Boolean(trackingParams.fbclid);
+}
+
 const trackingKeys = ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "utm_id", "gclid", "fbclid", "ttclid"];
 const trackingParams = (() => {
   const params = new URLSearchParams(window.location.search);
@@ -1320,10 +1325,13 @@ els.form?.addEventListener("submit", async (event) => {
   try {
     const body = new URLSearchParams(new FormData(els.form));
     body.set("privacy", els.form.elements.namedItem("privacy").checked ? "ja" : "nee");
-    // Via TikTok: apart Netlify-formulier, zodat Strilio deze leads de bron TikTok geeft.
+    // Elk kanaal een eigen Netlify-formulier, zodat Strilio de bron toont (Thibo 18/12):
+    // TikTok -> "TikTok - Calculator", Meta -> "Meta - Calculator" (hoofdformulier), rest -> "Website - Calculator".
     if (viaTikTok) {
       body.set("form-name", "renobest-calculator-tiktok");
       body.set("ttclid", trackingParams.ttclid || "");
+    } else if (!viaMeta()) {
+      body.set("form-name", "renobest-calculator-website");
     }
     const response = await fetch("/", {
       method: "POST",
