@@ -83,6 +83,41 @@
     return String(Date.now()) + "-" + Math.random().toString(16).slice(2);
   }
 
+  // Conversions API (server) via Zapier-workflow "Renobest | Calculator-LP Lead -> Meta Conversions API":
+  // zelfde Lead met hetzelfde eventID als de pixel, zodat Meta ontdubbelt. Enkel met cookietoestemming,
+  // nooit voor TikTok-bezoekers; de workflow controleert meta_lead, mail en gsm opnieuw.
+  var CAPI_HOOK = "https://hooks.zapier.com/hooks/catch/5723286/CqaRmg8d92whwfl0v/";
+
+  function readCookie(name) {
+    var match = document.cookie.match(new RegExp("(?:^|; )" + name + "=([^;]*)"));
+    return match ? decodeURIComponent(match[1]) : "";
+  }
+
+  function sendCapiLead(details) {
+    if (viaTikTok || readConsent() !== "all" || !details || !details.eventId) return;
+    var user = details.user || {};
+    var params = new URLSearchParams(window.location.search);
+    var body = new URLSearchParams({
+      aanvraag_id: details.eventId,
+      meta_lead: "ja",
+      email: String(user.email || ""),
+      phone: String(user.phone || ""),
+      first_name: String(user.firstName || ""),
+      last_name: String(user.lastName || ""),
+      postcode: String(user.postcode || ""),
+      fbclid: params.get("fbclid") || "",
+      fbc: readCookie("_fbc"),
+      event_source_url: window.location.href.split("#")[0],
+      test_event_code: params.get("test_event_code") || ""
+    });
+    try {
+      // Formulier-POST zonder CORS-preflight; keepalive overleeft het wisselen van scherm.
+      fetch(CAPI_HOOK, { method: "POST", mode: "no-cors", keepalive: true, body: body });
+    } catch (error) {
+      // CAPI faalt stil; de pixel en de aanvraag zelf gaan gewoon door
+    }
+  }
+
   // Wordt opgeroepen door app.js na een geslaagde aanvraag.
   // Lead pas na de controle in app.js (geldig gsm-nummer, geen nepnaam/-mail, gekwalificeerd).
   // Advanced matching: e-mail, gsm, naam en postcode gaan mee; de pixel hasht ze zelf (SHA-256).
@@ -111,6 +146,7 @@
       }).catch(function () {}).then(sendLead);
       return;
     }
+    sendCapiLead(details);
     if (!window.fbq) return;
     if (details && details.user && window.LeadValidatie) {
       try { window.fbq("init", PIXEL_ID, window.LeadValidatie.matchData(details.user)); } catch (error) { /* pixel faalt stil */ }
