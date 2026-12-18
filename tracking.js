@@ -1,7 +1,29 @@
 // Cookietoestemming + Meta-pixel (laadt pas na toestemming voor marketingcookies).
+// Bezoekers via TikTok (utm_source=tiktok of ttclid in de link) krijgen de TikTok-pixel
+// en NOOIT de Meta-pixel: hun aanvragen mogen niet als Meta-lead tellen (Thibo 18/12).
 (function () {
   var PIXEL_ID = "4314613288605647";
+  var TIKTOK_PIXEL_ID = "D3UDA93C77U1STIOSFQ0"; // "Pixel van Renobest", TikTok-advertiser Renobest BV
   var KEY = "renobest-cookie-consent";
+  var TIKTOK_KEY = "renobest-via-tiktok";
+
+  // Eén keer via TikTok binnen = de hele sessie TikTok (ook na herladen of terugkeren in dezelfde tab).
+  var viaTikTok = (function () {
+    var fromUrl = false;
+    try {
+      var params = new URLSearchParams(window.location.search);
+      fromUrl = /tiktok/i.test(params.get("utm_source") || "") || !!params.get("ttclid");
+    } catch (error) {
+      fromUrl = false;
+    }
+    try {
+      if (fromUrl) sessionStorage.setItem(TIKTOK_KEY, "1");
+      return fromUrl || sessionStorage.getItem(TIKTOK_KEY) === "1";
+    } catch (error) {
+      return fromUrl;
+    }
+  })();
+  window.renobestViaTikTok = function () { return viaTikTok; };
 
   function readConsent() {
     try {
@@ -19,7 +41,22 @@
     }
   }
 
+  function loadTikTokPixel() {
+    if (window.ttq) return;
+    /* eslint-disable */
+    !function (w, d, t) {
+      w.TiktokAnalyticsObject=t;var ttq=w[t]=w[t]||[];ttq.methods=["page","track","identify","instances","debug","on","off","once","ready","alias","group","enableCookie","disableCookie"],ttq.setAndDefer=function(t,e){t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}};for(var i=0;i<ttq.methods.length;i++)ttq.setAndDefer(ttq,ttq.methods[i]);ttq.instance=function(t){for(var e=ttq._i[t]||[],n=0;n<ttq.methods.length;n++)ttq.setAndDefer(e,ttq.methods[n]);return e},ttq.load=function(e,n){var i="https://analytics.tiktok.com/i18n/pixel/events.js";ttq._i=ttq._i||{},ttq._i[e]=[],ttq._i[e]._u=i,ttq._t=ttq._t||{},ttq._t[e]=+new Date,ttq._o=ttq._o||{},ttq._o[e]=n||{};n=document.createElement("script");n.type="text/javascript",n.async=!0,n.src=i+"?sdkid="+e+"&lib="+t;e=document.getElementsByTagName("script")[0];e.parentNode.insertBefore(n,e)};
+      ttq.load(TIKTOK_PIXEL_ID);
+      ttq.page();
+    }(window, document, "ttq");
+    /* eslint-enable */
+  }
+
   function loadPixel() {
+    if (viaTikTok) {
+      loadTikTokPixel();
+      return;
+    }
     if (window.fbq) return;
     /* eslint-disable */
     !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
@@ -32,6 +69,15 @@
     window.fbq("track", "PageView");
   }
 
+  function sha256(value) {
+    if (!value || !window.crypto || !window.crypto.subtle || !window.TextEncoder) return Promise.resolve("");
+    return window.crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)).then(function (buffer) {
+      return Array.prototype.map.call(new Uint8Array(buffer), function (byte) {
+        return ("0" + byte.toString(16)).slice(-2);
+      }).join("");
+    });
+  }
+
   function newEventId() {
     if (window.crypto && typeof window.crypto.randomUUID === "function") return window.crypto.randomUUID();
     return String(Date.now()) + "-" + Math.random().toString(16).slice(2);
@@ -41,6 +87,30 @@
   // Lead pas na de controle in app.js (geldig gsm-nummer, geen nepnaam/-mail, gekwalificeerd).
   // Advanced matching: e-mail, gsm, naam en postcode gaan mee; de pixel hasht ze zelf (SHA-256).
   window.renobestTrackLead = function (details) {
+    if (viaTikTok) {
+      if (!window.ttq) return;
+      var user = (details && details.user) || {};
+      var email = String(user.email || "").trim().toLowerCase();
+      var phone = String(user.phone || "").replace(/[^0-9+]/g, "");
+      if (/^0[0-9]{9}$/.test(phone)) phone = "+32" + phone.slice(1);
+      var eventId = (details && details.eventId) || newEventId();
+      var sendLead = function () {
+        window.ttq.track("SubmitForm", {
+          content_name: "calculator",
+          content_category: (details && details.interesse) || ""
+        }, { event_id: eventId });
+      };
+      // Advanced matching: TikTok vraagt SHA-256 van mail en gsm (E.164).
+      sha256(email).then(function (hashedEmail) {
+        return sha256(phone).then(function (hashedPhone) {
+          var match = {};
+          if (hashedEmail) match.email = hashedEmail;
+          if (hashedPhone) match.phone_number = hashedPhone;
+          try { window.ttq.identify(match); } catch (error) { /* pixel faalt stil */ }
+        });
+      }).catch(function () {}).then(sendLead);
+      return;
+    }
     if (!window.fbq) return;
     if (details && details.user && window.LeadValidatie) {
       try { window.fbq("init", PIXEL_ID, window.LeadValidatie.matchData(details.user)); } catch (error) { /* pixel faalt stil */ }

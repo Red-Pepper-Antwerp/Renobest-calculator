@@ -1079,7 +1079,7 @@ document.addEventListener("click", (event) => {
   }
 });
 
-const trackingKeys = ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "utm_id", "gclid", "fbclid"];
+const trackingKeys = ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "utm_id", "gclid", "fbclid", "ttclid"];
 const trackingParams = (() => {
   const params = new URLSearchParams(window.location.search);
   const stored = {};
@@ -1309,7 +1309,9 @@ els.form?.addEventListener("submit", async (event) => {
   setHidden("body", noteBody());
   const aanvraagId = window.LeadValidatie ? window.LeadValidatie.nieuwAanvraagId() : String(Date.now());
   setHidden("aanvraag_id", aanvraagId);
-  setHidden("meta_lead", isQualified() ? "ja" : "nee");
+  // Via TikTok binnen: nooit een Meta-lead (ook niet via Conversions API in de Zap).
+  const viaTikTok = typeof window.renobestViaTikTok === "function" && window.renobestViaTikTok();
+  setHidden("meta_lead", isQualified() && !viaTikTok ? "ja" : "nee");
 
   const submitButton = els.form.querySelector('button[type="submit"]');
   sending = true;
